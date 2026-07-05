@@ -1,0 +1,105 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model Wallet {
+  id        String   @id @default(cuid())
+  address   String   @unique
+  firstSeen DateTime?
+  lastSeen  DateTime?
+  label     String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  sentTransactions     Transaction[] @relation("SentTransactions")
+  receivedTransactions Transaction[] @relation("ReceivedTransactions")
+  sentTransfers        TokenTransfer[] @relation("SentTransfers")
+  receivedTransfers    TokenTransfer[] @relation("ReceivedTransfers")
+  relationsAsA         WalletRelation[] @relation("WalletA")
+  relationsAsB         WalletRelation[] @relation("WalletB")
+}
+
+model Transaction {
+  id           String   @id @default(cuid())
+  signature    String   @unique
+  timestamp    DateTime
+  senderAddr   String
+  receiverAddr String
+  amount       Float    @default(0)
+  fee          Float    @default(0)
+  tokenAddress String?
+  tokenSymbol  String?
+  tokenAmount  Float?
+  txType       String   @default("SOL_TRANSFER")
+  status       String   @default("confirmed")
+  slot         Int?
+  createdAt    DateTime @default(now())
+
+  sender   Wallet @relation("SentTransactions", fields: [senderAddr], references: [address])
+  receiver Wallet @relation("ReceivedTransactions", fields: [receiverAddr], references: [address])
+
+  @@index([senderAddr])
+  @@index([receiverAddr])
+  @@index([timestamp])
+  @@index([tokenAddress])
+}
+
+model TokenTransfer {
+  id           String   @id @default(cuid())
+  signature    String
+  tokenAddress String
+  tokenSymbol  String?
+  tokenName    String?
+  senderAddr   String
+  receiverAddr String
+  amount       Float
+  decimals     Int      @default(0)
+  timestamp    DateTime
+  createdAt    DateTime @default(now())
+
+  sender   Wallet @relation("SentTransfers", fields: [senderAddr], references: [address])
+  receiver Wallet @relation("ReceivedTransfers", fields: [receiverAddr], references: [address])
+
+  @@unique([signature, tokenAddress, senderAddr, receiverAddr])
+  @@index([senderAddr])
+  @@index([receiverAddr])
+  @@index([tokenAddress])
+  @@index([signature])
+}
+
+model WalletRelation {
+  id                String   @id @default(cuid())
+  walletAAddr       String
+  walletBAddr       String
+  depth             Int
+  totalTransactions Int      @default(0)
+  totalVolumeSol    Float    @default(0)
+  path              String
+  firstInteraction  DateTime?
+  lastInteraction   DateTime?
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  walletA Wallet @relation("WalletA", fields: [walletAAddr], references: [address])
+  walletB Wallet @relation("WalletB", fields: [walletBAddr], references: [address])
+
+  @@unique([walletAAddr, walletBAddr])
+  @@index([walletAAddr])
+  @@index([walletBAddr])
+}
+
+model AnalysisCache {
+  id          String   @id @default(cuid())
+  cacheKey    String   @unique
+  data        String
+  expiresAt   DateTime
+  createdAt   DateTime @default(now())
+
+  @@index([cacheKey])
+  @@index([expiresAt])
+}
